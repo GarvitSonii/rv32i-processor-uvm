@@ -1,0 +1,398 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\lstdefinestyle{svstyle}{
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!40!black},
+    stringstyle=\color{red!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    tabsize=2,
+    showstringspaces=false,
+    xleftmargin=1em,
+    framexleftmargin=1em
+}
+
+\lstset{style=svstyle}
+
+\begin{document}
+
+\title{UVM Based Verification of a RISC-V Processor}
+
+\author{
+\IEEEauthorblockN{Garvit Soni (22116033), Kishan Singh (22117070), Ayush Pandey (23117039)}
+\IEEEauthorblockA{
+Department of Electronics and Communication Engineering\\
+Bachelor of Technology Project\\
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Processor verification is a critical stage in digital design because an error in instruction execution, memory access, or control transfer can affect every software program executed on the processor. This paper presents a Universal Verification Methodology (UVM) based verification environment for a 32-bit RISC-V processor. The processor under verification uses a simple memory bus for instruction fetch and data memory operations. The developed testbench contains a SystemVerilog interface, sequence item, sequencer, driver, monitor, agent, environment, test, and scoreboard. The UVM driver acts as a small instruction and data memory model, while the scoreboard checks the correctness of observed memory store operations. A directed RISC-V program was loaded into the memory model to verify instruction fetch, arithmetic execution, store, load, and dependent arithmetic behavior. The project was simulated on EDA Playground using Synopsys VCS and UVM 1.2. The final simulation completed successfully with zero UVM errors and zero UVM fatal messages, confirming correct execution of the tested instruction sequence.
+\end{abstract}
+
+\begin{IEEEkeywords}
+RISC-V, UVM, SystemVerilog, processor verification, scoreboard, constrained verification, EDA Playground, VCS
+\end{IEEEkeywords}
+
+\section{Introduction}
+Verification is one of the most important and time-consuming stages in digital integrated circuit design. A processor is a complex sequential system that performs instruction fetch, decode, execute, memory access, and register update operations. Even a small functional bug in a processor may result in incorrect program execution. Therefore, processor verification requires a systematic method that can generate stimulus, observe design behavior, and compare the result against expected behavior.
+
+RISC-V is an open standard instruction set architecture (ISA). Due to its open nature and modular structure, it is widely used in academic projects, research processors, and industrial embedded systems. A RISC-V processor must correctly implement instruction behavior defined by the ISA, including arithmetic operations, memory operations, branches, jumps, and register file updates.
+
+In this project, a UVM based verification environment was developed for a simple 32-bit RISC-V processor. UVM was selected because it provides a reusable and scalable verification structure. Instead of writing only a simple procedural testbench, the design was verified using UVM components such as driver, monitor, scoreboard, sequence, and agent. This makes the verification environment easier to extend for more instructions and future random testing.
+
+The present verification environment focuses on a directed test program. The program executes immediate arithmetic, register-register arithmetic, store, load, and a dependent arithmetic operation. The correctness of the processor is verified by checking the values written to memory by store instructions.
+
+\section{Design Under Test}
+The design under test (DUT) is a 32-bit RISC-V processor module named \texttt{riscv\_processor}. The processor has a clock, an active-low reset, and a simple memory interface. This interface is used both for instruction fetch and data memory access.
+
+\subsection{Processor Interface}
+The DUT interface signals are summarized in Table \ref{tab:dut_signals}. The processor generates memory addresses, write data, write masks, and read strobes. The testbench provides read data and busy signals.
+
+\begin{table}[htbp]
+\caption{DUT Interface Signals}
+\begin{center}
+\begin{tabular}{>{\ttfamily}lll}
+\toprule
+\textbf{Signal} & \textbf{Direction} & \textbf{Description}\\
+\midrule
+clk & Input & Clock signal\\
+reset & Input & Active-low reset\\
+mem\_addr & Output & Memory address bus\\
+mem\_wdata & Output & Data written to memory\\
+mem\_wmask & Output & Byte write mask\\
+mem\_rdata & Input & Data returned by memory\\
+mem\_rstrb & Output & Read request strobe\\
+mem\_rbusy & Input & Read busy indication\\
+mem\_wbusy & Input & Write busy indication\\
+\bottomrule
+\end{tabular}
+\label{tab:dut_signals}
+\end{center}
+\end{table}
+
+\subsection{Processor Operation}
+The processor fetches instructions from memory using the program counter. After an instruction is fetched, it is decoded and executed. Arithmetic instructions update the register file, load instructions read data from memory, and store instructions write register data to memory. The processor also supports control-flow instructions such as branches and jumps. In this verification project, the tested path includes arithmetic instructions, load and store instructions, and a final branch loop.
+
+\section{Verification Methodology}
+The verification environment follows the UVM architecture. UVM improves testbench organization by separating stimulus generation, signal driving, signal monitoring, and checking. The main advantage of this approach is that the same structure can be reused when more tests are added later.
+
+\subsection{UVM Components}
+The developed testbench contains the following components:
+
+\begin{itemize}
+    \item \textbf{Interface}: Bundles processor memory bus signals.
+    \item \textbf{Sequence Item}: Stores reset and memory transaction fields.
+    \item \textbf{Sequence}: Generates reset and run transactions.
+    \item \textbf{Sequencer}: Sends sequence items to the driver.
+    \item \textbf{Driver}: Drives reset and behaves as memory.
+    \item \textbf{Monitor}: Observes DUT memory bus activity.
+    \item \textbf{Agent}: Contains sequencer, driver, and monitor.
+    \item \textbf{Scoreboard}: Checks observed results.
+    \item \textbf{Environment}: Instantiates agent and scoreboard.
+    \item \textbf{Test}: Builds the environment and starts sequences.
+\end{itemize}
+
+\subsection{Verification Flow}
+The verification flow is as follows:
+
+\begin{enumerate}
+    \item The top module instantiates the DUT and interface.
+    \item The virtual interface is stored in the UVM configuration database.
+    \item The UVM test builds the environment.
+    \item The reset sequence drives the processor into reset.
+    \item The test sequence releases reset.
+    \item The driver supplies instructions and data from a memory array.
+    \item The monitor samples memory bus transactions.
+    \item The scoreboard checks observed store operations.
+    \item The UVM report summary indicates pass or fail status.
+\end{enumerate}
+
+\section{SystemVerilog Interface}
+The interface connects the UVM environment to the processor. It reduces the number of individual signal handles passed into UVM components and allows driver and monitor classes to access the DUT bus through a virtual interface.
+
+\begin{lstlisting}[language=Verilog, caption={RISC-V SystemVerilog Interface}]
+interface risc_v_interface(input logic clock);
+  logic reset;
+
+  logic [31:0] mem_addr;
+  logic [31:0] mem_wdata;
+  logic [3:0]  mem_wmask;
+  logic [31:0] mem_rdata;
+  logic        mem_rstrb;
+  logic        mem_rbusy;
+  logic        mem_wbusy;
+endinterface: risc_v_interface
+\end{lstlisting}
+
+The top module creates the interface instance and connects its signals to the DUT. The virtual interface is then placed in the UVM configuration database using \texttt{uvm\_config\_db}. This allows the driver and monitor to retrieve the same interface during their build phases.
+
+\section{Stimulus and Memory Model}
+The testbench uses a directed test program stored in the driver memory model. The driver acts as both instruction memory and data memory. This is suitable for the current DUT because the processor uses a shared memory bus.
+
+\subsection{Test Program}
+The assembly program used for verification is shown in Listing \ref{lst:asm}. The program first creates two values, 5 and 7, in registers \texttt{x1} and \texttt{x2}. It then adds them and stores the result 12 to memory address 0. Next, it loads that value back from memory, adds 1, and stores 13 to memory address 4.
+
+\begin{lstlisting}[caption={Directed RISC-V Test Program}, label={lst:asm}]
+addi x1, x0, 5       // x1 = 5
+addi x2, x0, 7       // x2 = 7
+add  x3, x1, x2      // x3 = 12
+sw   x3, 0(x0)       // memory[0] = 12
+lw   x4, 0(x0)       // x4 = memory[0]
+addi x5, x4, 1       // x5 = 13
+sw   x5, 4(x0)       // memory[4] = 13
+beq  x0, x0, 0       // loop
+\end{lstlisting}
+
+\subsection{Instruction Encoding}
+The machine code corresponding to the directed assembly program is loaded into the driver's memory array. All unused locations are initialized with a RISC-V NOP instruction.
+
+\begin{lstlisting}[language=Verilog, caption={Instruction Memory Initialization}, label={lst:meminit}]
+function void init_memory();
+  foreach (memory[i]) begin
+    memory[i] = 32'h00000013; // nop
+  end
+
+  memory[0] = 32'h00500093; // addi x1, x0, 5
+  memory[1] = 32'h00700113; // addi x2, x0, 7
+  memory[2] = 32'h002081b3; // add  x3, x1, x2
+  memory[3] = 32'h00302023; // sw   x3, 0(x0)
+  memory[4] = 32'h00002203; // lw   x4, 0(x0)
+  memory[5] = 32'h00120293; // addi x5, x4, 1
+  memory[6] = 32'h00502223; // sw   x5, 4(x0)
+  memory[7] = 32'h00000063; // beq  x0, x0, 0
+endfunction
+\end{lstlisting}
+
+\subsection{Memory Response}
+The memory model responds on the negative edge of the clock. It keeps \texttt{mem\_rbusy} and \texttt{mem\_wbusy} low, which represents a zero-wait-state memory. During a store operation, the driver updates its internal memory according to the write mask. During reads and instruction fetches, it drives \texttt{mem\_rdata} from the memory array indexed by \texttt{mem\_addr[9:2]}.
+
+\begin{lstlisting}[language=Verilog, caption={Driver Memory Response}]
+task drive_memory();
+  @(negedge vif_driver.clock);
+  vif_driver.mem_rbusy <= 1'b0;
+  vif_driver.mem_wbusy <= 1'b0;
+
+  if (vif_driver.mem_wmask != 4'b0000) begin
+    write_word(vif_driver.mem_addr,
+               vif_driver.mem_wdata,
+               vif_driver.mem_wmask);
+  end
+
+  vif_driver.mem_rdata <= memory[vif_driver.mem_addr[9:2]];
+endtask
+\end{lstlisting}
+
+\section{Monitor and Scoreboard}
+The monitor and scoreboard are responsible for observing and checking DUT behavior. The driver provides stimulus, but the monitor and scoreboard determine whether the DUT response is correct.
+
+\subsection{Monitor}
+The monitor samples the memory bus after reset has been released. It captures the reset value, read data, busy signals, address, write data, write mask, and read strobe. The sampled object is sent to the scoreboard using a UVM analysis port.
+
+\begin{lstlisting}[language=Verilog, caption={Monitor Sampling Operation}]
+forever begin
+  item = risc_v_sequence_item::type_id::create("item");
+  wait(vif_monitor.reset);
+
+  @(negedge vif_monitor.clock);
+  item.mem_addr  = vif_monitor.mem_addr;
+  item.mem_wdata = vif_monitor.mem_wdata;
+  item.mem_wmask = vif_monitor.mem_wmask;
+  item.mem_rdata = vif_monitor.mem_rdata;
+  item.mem_rstrb = vif_monitor.mem_rstrb;
+
+  monitor_port.write(item);
+end
+\end{lstlisting}
+
+\subsection{Scoreboard}
+The scoreboard checks store operations. In this directed test, the expected behavior is known in advance. Therefore, the scoreboard counts store events and compares each store with the expected address, write data, and write mask.
+
+\begin{table}[htbp]
+\caption{Expected Store Transactions}
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Store} & \textbf{Address} & \textbf{Data} & \textbf{Mask}\\
+\midrule
+1 & \texttt{0x00000000} & \texttt{0x0000000c} & \texttt{0xf}\\
+2 & \texttt{0x00000004} & \texttt{0x0000000d} & \texttt{0xf}\\
+\bottomrule
+\end{tabular}
+\label{tab:expected_store}
+\end{center}
+\end{table}
+
+\begin{lstlisting}[language=Verilog, caption={Scoreboard Check Example}]
+if (item.mem_addr !== 32'h00000000 ||
+    item.mem_wdata !== 32'h0000000c ||
+    item.mem_wmask !== 4'hf) begin
+  `uvm_error("scoreboard_class",
+             "Store 1 mismatch")
+end
+\end{lstlisting}
+
+The scoreboard also checks in the \texttt{check\_phase} that exactly two store operations were observed. This prevents a false pass if no store was generated or if only one store occurred.
+
+\section{Top-Level Testbench}
+The top module instantiates the interface and the DUT. It also starts the UVM test, generates the clock, sets the virtual interface, and enables waveform dumping.
+
+\begin{lstlisting}[language=Verilog, caption={DUT Instantiation}]
+risc_v_interface intf(.clock(clock));
+
+riscv_processor dut(
+  .clk       (clock),
+  .reset     (intf.reset),
+  .mem_addr  (intf.mem_addr),
+  .mem_wdata (intf.mem_wdata),
+  .mem_wmask (intf.mem_wmask),
+  .mem_rdata (intf.mem_rdata),
+  .mem_rstrb (intf.mem_rstrb),
+  .mem_rbusy (intf.mem_rbusy),
+  .mem_wbusy (intf.mem_wbusy)
+);
+\end{lstlisting}
+
+Waveform dumping was enabled using a VCD file named \texttt{dump.vcd}. This file can be opened in EPWave on EDA Playground.
+
+\begin{lstlisting}[language=Verilog, caption={Waveform Dumping}]
+initial begin
+  $dumpfile("dump.vcd");
+  $dumpvars(0, top);
+end
+\end{lstlisting}
+
+\section{Simulation Setup}
+The verification was performed on EDA Playground. Synopsys VCS was selected as the simulator because it supports SystemVerilog and UVM. The UVM library version used by the simulation was UVM 1.2.
+
+\begin{table}[htbp]
+\caption{Simulation Environment}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Item} & \textbf{Value}\\
+\midrule
+Platform & EDA Playground\\
+Simulator & Synopsys VCS\\
+Methodology & UVM 1.2\\
+Language & SystemVerilog\\
+Waveform & EPWave using \texttt{dump.vcd}\\
+Top module & \texttt{top}\\
+\bottomrule
+\end{tabular}
+\label{tab:sim_env}
+\end{center}
+\end{table}
+
+For VCS on EDA Playground, the run script was simple because compilation is handled by the platform. The script is shown in Listing \ref{lst:rundo}.
+
+\begin{lstlisting}[caption={run.do for VCS}, label={lst:rundo}]
+run
+quit
+\end{lstlisting}
+
+\section{Results}
+The simulation completed successfully. The final UVM report summary showed zero warnings, zero errors, and zero fatal messages. The scoreboard reported two successful checks, corresponding to the two expected store operations.
+
+\begin{lstlisting}[caption={Final UVM Report Summary}]
+UVM_INFO    : 5
+UVM_WARNING : 0
+UVM_ERROR   : 0
+UVM_FATAL   : 0
+
+[scoreboard_class] : 2
+\end{lstlisting}
+
+The first scoreboard check verifies that the processor executed:
+\[
+5 + 7 = 12
+\]
+and stored the result at memory address 0. The second scoreboard check verifies that the processor loaded 12 from memory, added 1, and stored 13 at memory address 4.
+
+\subsection{Waveform Observation}
+The waveform can be used to visually confirm the scoreboard results. The most important signals are:
+
+\begin{itemize}
+    \item \texttt{top.clock}
+    \item \texttt{top.intf.reset}
+    \item \texttt{top.intf.mem\_addr}
+    \item \texttt{top.intf.mem\_wdata}
+    \item \texttt{top.intf.mem\_wmask}
+    \item \texttt{top.intf.mem\_rdata}
+    \item \texttt{top.intf.mem\_rstrb}
+\end{itemize}
+
+A store operation is identified when \texttt{mem\_wmask} is equal to \texttt{4'hf}. The expected waveform events are listed in Table \ref{tab:waveform}.
+
+\begin{table}[htbp]
+\caption{Expected Waveform Store Events}
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+\textbf{Condition} & \textbf{Address} & \textbf{Write Data}\\
+\midrule
+\texttt{mem\_wmask = 4'hf} & \texttt{0x00000000} & \texttt{0x0000000c}\\
+\texttt{mem\_wmask = 4'hf} & \texttt{0x00000004} & \texttt{0x0000000d}\\
+\bottomrule
+\end{tabular}
+\label{tab:waveform}
+\end{center}
+\end{table}
+
+\section{Discussion}
+The passing result demonstrates that the processor correctly handled the tested sequence of instructions. The test covers several important behaviors. First, instruction fetch is checked because the processor must read each instruction from the memory model. Second, arithmetic execution is checked by the \texttt{addi} and \texttt{add} instructions. Third, store functionality is checked by observing memory write transactions. Fourth, load functionality is indirectly checked because the second store depends on the value loaded from memory.
+
+The test is directed rather than random. This makes it easy to understand and debug, but it does not provide complete processor verification. It verifies only a small part of the supported instruction set. However, the structure of the UVM environment is reusable. More tests can be added by changing the memory program, extending the scoreboard, and adding coverage.
+
+\section{Limitations}
+The current verification environment has some limitations:
+
+\begin{itemize}
+    \item Only one directed program is tested.
+    \item Functional coverage is not yet implemented.
+    \item The scoreboard checks store results rather than every register update.
+    \item No reference instruction set simulator is connected.
+    \item Branch, jump, byte load, halfword load, byte store, and halfword store behavior require more tests.
+    \item Memory wait states are not randomized because \texttt{mem\_rbusy} and \texttt{mem\_wbusy} remain low.
+\end{itemize}
+
+\section{Future Scope}
+This verification environment can be extended in several ways. More directed tests can be added for all RISC-V instruction formats. Constrained random instruction generation can be implemented to improve stimulus variety. Functional coverage can be added for opcode types, register usage, memory access alignment, branch outcomes, and write mask combinations. A reference model such as Spike or another instruction set simulator can be connected to compare architectural state after each retired instruction. Assertions can also be added to check bus protocol behavior, reset behavior, and illegal signal combinations.
+
+\section{Conclusion}
+A UVM based verification environment was successfully developed for a 32-bit RISC-V processor. The testbench includes a memory-model driver, bus monitor, scoreboard, agent, environment, and test. A directed RISC-V program was executed to verify arithmetic, store, load, and dependent arithmetic behavior. The scoreboard checked two expected store transactions and reported no errors. The final EDA Playground simulation using Synopsys VCS completed with zero UVM errors and zero UVM fatal messages. This confirms that the processor behaved correctly for the tested instruction sequence and that the UVM environment is ready for further extension.
+
+\begin{thebibliography}{00}
+\bibitem{uvm}
+Accellera Systems Initiative, ``Universal Verification Methodology (UVM) 1.2 User's Guide,'' 2015.
+
+\bibitem{riscv}
+RISC-V International, ``The RISC-V Instruction Set Manual, Volume I: Unprivileged ISA.''
+
+\bibitem{sv}
+IEEE Standard for SystemVerilog Unified Hardware Design, Specification, and Verification Language, IEEE Std 1800.
+
+\bibitem{vcs}
+Synopsys, ``VCS Functional Verification Solution,'' Synopsys Documentation.
+\end{thebibliography}
+
+\end{document}

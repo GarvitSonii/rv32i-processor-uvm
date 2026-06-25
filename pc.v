@@ -1,0 +1,16 @@
+//stores PC and updates it
+module pc(
+    input clk,
+    input reset,
+    input [31:0] next_pc,
+    output reg [31:0] pc_out
+);
+
+always @(posedge clk or posedge reset) begin
+    if (reset)
+        pc_out <= 32'd0;   // start from address 0
+    else
+        pc_out <= next_pc; // update PC
+end
+
+endmodule
